@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manus — skrivstudio</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f5f2;
+      --surface: #fff;
+      --surface-soft: #faf9f7;
+      --text: #242622;
+      --muted: #85877f;
+      --line: #e9e8e3;
+      --accent: #526b54;
+      --accent-soft: #edf2ec;
+      --danger: #a94f45;
+      --shadow: 0 12px 40px rgba(38, 40, 34, .055);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; height: 100vh; overflow: hidden; background: var(--bg); color: var(--text); }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+
+    .app { display: grid; grid-template-columns: 268px minmax(0, 1fr); height: 100vh; }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 25px 17px 16px;
+      background: #fbfaf8;
+      border-right: 1px solid var(--line);
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 9px; margin-bottom: 31px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      color: white;
+      background: var(--accent);
+      font-family: Georgia, serif;
+      font-size: 21px;
+    }
+    .brand-name { font-size: 15px; font-weight: 650; letter-spacing: -.3px; }
+    .brand-sub { margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .section-label {
+      padding: 0 10px;
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.15px;
+      text-transform: uppercase;
+    }
+
+    .new-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 40px;
+      margin-bottom: 22px;
+      border: 1px solid #dce4da;
+      border-radius: 10px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, transform .15s;
+    }
+    .new-button:hover { background: #e4ece2; transform: translateY(-1px); }
+    .plus { font-size: 19px; font-weight: 400; line-height: 1; }
+    .document-list { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+
+    .document-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 9px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      text-align: left;
+      cursor: grab;
+      transition: background .15s, opacity .15s, transform .15s;
+    }
+    .document-item:active { cursor: grabbing; }
+    .document-item:hover { background: #f0efeb; }
+    .document-item.active { background: #ecefe9; }
+    .document-item.dragging { opacity: .4; }
+    .document-item.drag-over { outline: 1px dashed var(--accent); background: var(--accent-soft); }
+    .file-icon { flex: 0 0 auto; margin-top: 1px; color: #8b9486; font-size: 15px; }
+    .document-details { min-width: 0; flex: 1; }
+    .document-title {
+      display: block;
+      overflow: hidden;
+      font-size: 12px;
+      font-weight: 550;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .document-date { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .sidebar-footer { padding: 13px 10px 1px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.6; }
+
+    .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      height: 64px;
+      padding: 0 30px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.7);
+    }
+    .breadcrumb { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .breadcrumb span { color: #b0b1aa; padding: 0 8px; }
+    .save-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .save-dot { width: 7px; height: 7px; border-radius: 50%; background: #80a182; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .top-action {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: white;
+      color: #65675f;
+      cursor: pointer;
+    }
+    .top-action:hover { background: var(--surface-soft); }
+
+    .download-wrap { position: relative; }
+    .download-menu {
+      position: absolute;
+      z-index: 5;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 180px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: white;
+      box-shadow: 0 10px 30px rgba(38,40,34,.12);
+    }
+    .download-option {
+      display: block;
+      width: 100%;
+      padding: 10px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      text-align: left;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .download-option:hover { background: var(--accent-soft); }
+
+    .editor-area {
+      display: flex;
+      justify-content: center;
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      padding: 4vh 7.5% 6vh;
+    }
+    .paper {
+      width: 100%;
+      min-height: 100%;
+      align-self: stretch;
+      padding: 38px 58px 56px;
+      border: 1px solid #eeede8;
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .title-input {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      color: var(--text);
+      background: transparent;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(28px, 3.6vw, 39px);
+      font-weight: 500;
+      letter-spacing: -.8px;
+    }
+    .rename-hint { color: #b0b1aa; font-size: 13px; opacity: 0; transition: opacity .15s; }
+    .title-row:hover .rename-hint, .title-input:focus + .rename-hint { opacity: 1; }
+    .doc-meta { margin-bottom: 26px; color: var(--muted); font-size: 11px; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 8px;
+      margin-bottom: 22px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface-soft);
+    }
+    .tool-button {
+      display: grid;
+      place-items: center;
+      width: 31px;
+      height: 30px;
+      border: 0;
+      border-radius: 6px;
+      color: #5f615a;
+      background: transparent;
+      cursor: pointer;
+    }
+    .tool-button:hover { color: var(--accent); background: #e9eee7; }
+    .tool-button strong { font-size: 14px; }
+    .tool-button em { font-family: Georgia, serif; font-size: 15px; }
+    .tool-button span { font-size: 12px; }
+    .tool-divider { width: 1px; height: 18px; margin: 0 5px; background: var(--line); }
+    .toolbar-label { margin-left: auto; padding-right: 5px; color: #a0a198; font-size: 10px; }
+
+    .writing-area {
+      display: block;
+      width: 100%;
+      min-height: 55vh;
+      padding: 0;
+      resize: vertical;
+      border: 0;
+      outline: 0;
+      color: #343630;
+      background: transparent;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      line-height: 1.85;
+      tab-size: 2;
+    }
+    .writing-area::placeholder { color: #b5b5ae; }
+    .bottom-info {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 15px;
+      margin-top: 19px;
+      border-top: 1px solid #f0efeb;
+      color: #a0a198;
+      font-size: 10px;
+    }
+
+    .empty-state { display: grid; place-items: center; min-height: 400px; color: var(--muted); text-align: center; }
+    .empty-state-icon { margin-bottom: 12px; color: #a0aa9c; font-size: 30px; }
+    .empty-state p { margin: 0; font-size: 13px; }
+
+    .preview {
+      display: none;
+      min-height: 55vh;
+      color: #343630;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      line-height: 1.85;
+      overflow-wrap: anywhere;
+    }
+    .preview h1, .preview h2, .preview h3 { font-weight: 500; line-height: 1.35; }
+    .preview h1 { font-size: 30px; }
+    .preview h2 { font-size: 24px; }
+    .preview h3 { font-size: 19px; }
+    .preview blockquote { margin: 20px 0; padding-left: 16px; border-left: 3px solid #ccd7c8; color: #77796f; }
+    .preview code { padding: 2px 5px; border-radius: 4px; background: #f3f2ee; font-size: .88em; }
+    .preview pre { padding: 14px; overflow: auto; border-radius: 8px; background: #f5f4f0; }
+    .preview img { max-width: 100%; }
+    .preview a { color: var(--accent); }
+
+    .modal-backdrop {
+      position: fixed;
+      z-index: 10;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(29,31,27,.28);
+      backdrop-filter: blur(3px);
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(100%, 390px);
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: white;
+      box-shadow: 0 20px 60px rgba(0,0,0,.15);
+    }
+    .modal h2 { margin: 0 0 8px; font-family: Georgia, serif; font-size: 23px; font-weight: 500; }
+    .modal p { margin: 0 0 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .modal input, .modal select {
+      width: 100%;
+      height: 40px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: 0;
+      background: white;
+      color: var(--text);
+    }
+    .modal input:focus, .modal select:focus { border-color: #9cad99; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .modal-actions button {
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .modal-actions .primary { border-color: var(--accent); color: white; background: var(--accent); }
+    .modal-actions .danger { border-color: var(--danger); color: white; background: var(--danger); }
+
+    .toast-region {
+      position: fixed;
+      z-index: 20;
+      right: 24px;
+      bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 230px;
+      padding: 13px 16px;
+      border: 1px solid #dce4da;
+      border-radius: 11px;
+      color: #344736;
+      background: #fff;
+      box-shadow: 0 10px 30px rgba(38,40,34,.12);
+      font-size: 12px;
+      animation: toast-in .22s ease-out;
+    }
+    .toast-mark {
+      display: grid;
+      place-items: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      color: white;
+      background: var(--accent);
+      font-size: 12px;
+    }
+    .toast.error { border-color: #ead7d3; color: #7c3831; }
+    .toast.error .toast-mark { background: var(--danger); }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 205px minmax(0, 1fr); }
+      .sidebar { padding: 18px 11px 12px; }
+      .topbar { padding: 0 17px; }
+      .editor-area { padding: 3vh 5% 5vh; }
+      .paper { padding: 29px 26px 40px; }
+      .toolbar-label { display: none; }
+    }
+    @media (max-width: 560px) {
+      body { overflow: auto; }
+      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 100vh; height: auto; }
+      .sidebar { min-height: 0; padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { margin-bottom: 12px; }
+      .new-button { width: auto; min-width: 130px; margin: 0; padding: 0 12px; }
+      .library-head { display: flex; align-items: center; justify-content: space-between; }
+      .section-label { margin: 0; }
+      .document-list { flex-direction: row; gap: 7px; margin-top: 10px; padding-bottom: 2px; overflow-x: auto; }
+      .document-item { flex: 0 0 155px; padding: 9px; border: 1px solid var(--line); background: white; }
+      .document-item.active { background: var(--accent-soft); }
+      .sidebar-footer { display: none; }
+      .topbar { height: 52px; padding: 0 11px; }
+      .top-actions { gap: 6px; }
+      .save-status { font-size: 10px; }
+      .top-action { width: 31px; height: 31px; }
+      .editor-area { padding: 12px 4% 25px; }
+      .paper { min-height: 75vh; padding: 26px 21px 32px; }
+      .title-input { font-size: 29px; }
+      .toast-region { right: 14px; bottom: 14px; left: 14px; }
+      .toast { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">m</div>
+        <div>
+          <div class="brand-name">manuScript</div>
+          <div class="brand-sub">.md och .html</div>
+        </div>
+      </div>
+
+      <div class="library-head">
+        <div class="section-label">Dina dokument</div>
+        <button class="new-button" id="newDocument"><span class="plus">＋</span> Nytt dokument</button>
+      </div>
+
+      <div class="document-list" id="documentList"></div>
+
+      <div class="sidebar-footer">
+	<p>Bok &amp; ManuScript v1</p>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb">Skrivstudio <span>/</span> <span id="breadcrumbTitle">Välkommen</span></div>
+        <div class="top-actions">
+          <div class="save-status"><span class="save-dot"></span><span id="saveStatus">Sparad lokalt</span></div>
+          <button class="top-action" id="previewToggle" title="Visa förhandsvisning" aria-label="Visa förhandsvisning">◫</button>
+          <div class="download-wrap">
+            <button class="top-action" id="downloadToggle" title="Ladda ner" aria-label="Ladda ner">↓</button>
+            <div class="download-menu" id="downloadMenu" hidden>
+              <button class="download-option" data-format="markdown">Ladda ner som Markdown</button>
+              <button class="download-option" data-format="html">Ladda ner som HTML</button>
+            </div>
+          </div>
+          <button class="top-action" id="deleteButton" title="Ta bort dokument" aria-label="Ta bort dokument">⌫</button>
+        </div>
+      </header>
+
+      <section class="editor-area">
+        <article class="paper">
+          <div class="empty-state" id="emptyState">
+            <div>
+              <div class="empty-state-icon">✎</div>
+              <p>Välj ett dokument eller skapa ett nytt.</p>
+            </div>
+          </div>
+
+          <div id="editorContent" hidden>
+            <div class="title-row">
+              <input class="title-input" id="titleInput" aria-label="Dokumentnamn" maxlength="100">
+              <span class="rename-hint" title="Dokumentnamnet sparas automatiskt">↵</span>
+            </div>
+            <div class="doc-meta" id="docMeta"></div>
+
+            <div class="toolbar" id="toolbar" aria-label="Textformatering">
+              <button class="tool-button" data-before="**" data-after="**" title="Fet (Ctrl+B)" aria-label="Fet"><strong>B</strong></button>
+              <button class="tool-button" data-before="*" data-after="*" title="Kursiv (Ctrl+I)" aria-label="Kursiv"><em>I</em></button>
+              <button class="tool-button" data-before="~~" data-after="~~" title="Genomstruken" aria-label="Genomstruken"><span style="text-decoration:line-through">S</span></button>
+              <span class="tool-divider"></span>
+              <button class="tool-button" data-line="# " title="Rubrik 1" aria-label="Rubrik 1"><span>H₁</span></button>
+              <button class="tool-button" data-line="## " title="Rubrik 2" aria-label="Rubrik 2"><span>H₂</span></button>
+              <button class="tool-button" data-line="> " title="Citat" aria-label="Citat"><span>❞</span></button>
+              <button class="tool-button" data-line="- " title="Punktlista" aria-label="Punktlista"><span>☷</span></button>
+              <span class="toolbar-label">MARKDOWN</span>
+            </div>
+
+            <textarea class="writing-area" id="writingArea" placeholder="Börja skriva din berättelse här …" spellcheck="true"></textarea>
+            <div class="preview" id="preview"></div>
+
+            <div class="bottom-info">
+              <span id="wordCount">0 ord</span>
+              <span>Markdown-dokument</span>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="newModal">
+    <form class="modal" id="newDocumentForm">
+      <h2>Skapa dokument</h2>
+      <p>Ge ditt nya projekt ett namn och välj vilken typ av manus du vill skriva.</p>
+      <input id="newTitle" placeholder="Dokumentets namn" maxlength="100" required>
+      <select id="newType" style="margin-top:10px">
+        <option value="Bok">Bok</option>
+        <option value="Filmmanus">Filmmanus</option>
+        <option value="TV-serie">TV-serie</option>
+        <option value="Annat">Annat</option>
+      </select>
+      <div class="modal-actions">
+        <button type="button" id="cancelNew">Avbryt</button>
+        <button type="submit" class="primary">Skapa dokument</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="deleteModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+      <h2 id="deleteTitle">Ta bort dokument?</h2>
+      <p id="deleteMessage">Dokumentet tas bort permanent från den här webbläsaren.</p>
+      <div class="modal-actions">
+        <button type="button" id="cancelDelete">Avbryt</button>
+        <button type="button" class="danger" id="confirmDelete">Ta bort</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+  <script>
+    const DB_NAME = "manus-skrivstudio";
+    const DB_VERSION = 1;
+    let db;
+    let documents = [];
+    let currentId = null;
+    let saveTimer;
+    let previewMode = false;
+    let draggedId = null;
+
+    const listElement = document.getElementById("documentList");
+    const titleInput = document.getElementById("titleInput");
+    const writingArea = document.getElementById("writingArea");
+    const saveStatus = document.getElementById("saveStatus");
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains("documents")) {
+            database.createObjectStore("documents", { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function storeRequest(mode, action, value) {
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction("documents", mode);
+        const store = transaction.objectStore("documents");
+        const request = value === undefined ? store[action]() : store[action](value);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function sortDocuments() {
+      documents.sort((a, b) => {
+        const orderA = Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER;
+        const orderB = Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER;
+        return orderA - orderB || b.updatedAt - a.updatedAt;
+      });
+    }
+
+    async function loadDocuments() {
+      documents = await storeRequest("readonly", "getAll");
+      sortDocuments();
+
+      let needsOrderSave = false;
+      documents.forEach((doc, index) => {
+        if (!Number.isFinite(doc.order)) {
+          doc.order = index;
+          needsOrderSave = true;
+        }
+      });
+
+      if (needsOrderSave) {
+        await Promise.all(documents.map(doc => storeRequest("readwrite", "put", doc)));
+      }
+
+      renderList();
+      const lastId = localStorage.getItem("manus-last-document");
+      const lastDocument = documents.find(doc => doc.id === lastId);
+
+      if (lastDocument) openDocument(lastDocument.id);
+      else if (documents.length) openDocument(documents[0].id);
+    }
+
+    function formatDate(timestamp) {
+      return new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short" }).format(timestamp);
+    }
+
+    function renderList() {
+      listElement.replaceChildren();
+
+      documents.forEach(doc => {
+        const button = document.createElement("button");
+        button.className = "document-item" + (doc.id === currentId ? " active" : "");
+        button.type = "button";
+        button.draggable = true;
+        button.dataset.id = doc.id;
+
+        const icon = document.createElement("span");
+        icon.className = "file-icon";
+        icon.textContent = "▤";
+
+        const details = document.createElement("span");
+        details.className = "document-details";
+
+        const title = document.createElement("span");
+        title.className = "document-title";
+        title.textContent = doc.title;
+
+        const date = document.createElement("span");
+        date.className = "document-date";
+        date.textContent = `${doc.type || "Dokument"} · ${formatDate(doc.updatedAt)}`;
+
+        details.append(title, date);
+        button.append(icon, details);
+
+        button.addEventListener("click", () => openDocument(doc.id));
+        button.addEventListener("dragstart", event => {
+          draggedId = doc.id;
+          button.classList.add("dragging");
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", doc.id);
+        });
+        button.addEventListener("dragend", () => {
+          draggedId = null;
+          button.classList.remove("dragging");
+          document.querySelectorAll(".document-item").forEach(item => item.classList.remove("drag-over"));
+        });
+        button.addEventListener("dragover", event => {
+          event.preventDefault();
+          if (doc.id !== draggedId) button.classList.add("drag-over");
+        });
+        button.addEventListener("dragleave", () => button.classList.remove("drag-over"));
+        button.addEventListener("drop", async event => {
+          event.preventDefault();
+          button.classList.remove("drag-over");
+          const fromId = draggedId || event.dataTransfer.getData("text/plain");
+          if (!fromId || fromId === doc.id) return;
+          await reorderDocuments(fromId, doc.id);
+        });
+
+        listElement.appendChild(button);
+      });
+    }
+
+    async function reorderDocuments(fromId, toId) {
+      const fromIndex = documents.findIndex(doc => doc.id === fromId);
+      const toIndex = documents.findIndex(doc => doc.id === toId);
+      if (fromIndex < 0 || toIndex < 0) return;
+
+      const [moved] = documents.splice(fromIndex, 1);
+      documents.splice(toIndex, 0, moved);
+      documents.forEach((doc, index) => doc.order = index);
+
+      await Promise.all(documents.map(doc => storeRequest("readwrite", "put", doc)));
+      renderList();
+      showToast("Dokumentordningen har sparats");
+    }
+
+    function openDocument(id) {
+      const doc = documents.find(item => item.id === id);
+      if (!doc) return;
+
+      currentId = id;
+      localStorage.setItem("manus-last-document", id);
+      titleInput.value = doc.title;
+      writingArea.value = doc.content || "";
+      document.getElementById("breadcrumbTitle").textContent = doc.title;
+      document.getElementById("docMeta").textContent =
+        `${doc.type || "Dokument"} · Skapad ${formatDate(doc.createdAt)}`;
+      document.getElementById("emptyState").hidden = true;
+      document.getElementById("editorContent").hidden = false;
+      setPreviewMode(false);
+      updateWordCount();
+      renderList();
+    }
+
+    async function saveCurrentDocument() {
+      if (!currentId) return;
+      const doc = documents.find(item => item.id === currentId);
+      if (!doc) return;
+
+      doc.title = titleInput.value.trim() || "Namnlöst dokument";
+      doc.content = writingArea.value;
+      doc.updatedAt = Date.now();
+
+      document.getElementById("breadcrumbTitle").textContent = doc.title;
+      saveStatus.textContent = "Sparar…";
+
+      try {
+        await storeRequest("readwrite", "put", doc);
+        renderList();
+        saveStatus.textContent = "Sparad lokalt";
+        if (previewMode) renderPreview();
+      } catch {
+        saveStatus.textContent = "Kunde inte spara";
+        showToast("Dokumentet kunde inte sparas", true);
+      }
+    }
+
+    function scheduleSave() {
+      saveStatus.textContent = "Ändringar…";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveCurrentDocument, 350);
+    }
+
+    async function createDocument(title, type) {
+      const now = Date.now();
+      const doc = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `${now}-${Math.random().toString(16).slice(2)}`,
+        title: title.trim() || "Namnlöst dokument",
+        type,
+        content: "",
+        createdAt: now,
+        updatedAt: now,
+        order: documents.length
+      };
+
+      await storeRequest("readwrite", "put", doc);
+      documents.push(doc);
+      openDocument(doc.id);
+      writingArea.focus();
+      renderList();
+      showToast("Dokumentet har skapats");
+    }
+
+    function updateWordCount() {
+      const text = writingArea.value.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      document.getElementById("wordCount").textContent = `${words} ${words === 1 ? "ord" : "ord"}`;
+    }
+
+    function renderPreview() {
+      const preview = document.getElementById("preview");
+      const source = writingArea.value || "*Inget innehåll ännu.*";
+
+      if (window.marked && typeof window.marked.parse === "function") {
+        preview.innerHTML = window.marked.parse(source);
+      } else if (typeof window.marked === "function") {
+        preview.innerHTML = window.marked(source);
+      } else {
+        preview.textContent = "Förhandsvisningen kunde inte laddas. Kontrollera internetanslutningen och ladda om sidan.";
+      }
+    }
+
+    function setPreviewMode(enabled) {
+      previewMode = enabled;
+
+      const preview = document.getElementById("preview");
+      const toolbar = document.getElementById("toolbar");
+      const toggle = document.getElementById("previewToggle");
+
+      if (enabled) {
+        renderPreview();
+        writingArea.hidden = true;
+        toolbar.hidden = true;
+        preview.style.display = "block";
+        toggle.textContent = "✎";
+        toggle.title = "Tillbaka till redigering";
+        toggle.setAttribute("aria-label", "Tillbaka till redigering");
+      } else {
+        preview.style.display = "none";
+        writingArea.hidden = false;
+        toolbar.hidden = false;
+        toggle.textContent = "◫";
+        toggle.title = "Visa förhandsvisning";
+        toggle.setAttribute("aria-label", "Visa förhandsvisning");
+      }
+    }
+
+    function wrapSelection(before, after) {
+      const start = writingArea.selectionStart;
+      const end = writingArea.selectionEnd;
+      const value = writingArea.value;
+      const hasWrapper = start >= before.length &&
+        value.slice(start - before.length, start) === before &&
+        value.slice(end, end + after.length) === after;
+
+      if (hasWrapper) {
+        writingArea.setRangeText("", end, end + after.length, "start");
+        writingArea.setRangeText("", start - before.length, start, "start");
+        writingArea.setSelectionRange(start - before.length, end - before.length);
+      } else {
+        const selected = value.slice(start, end);
+        writingArea.setRangeText(before + selected + after, start, end, "select");
+        writingArea.setSelectionRange(start + before.length, end + before.length);
+      }
+
+      writingArea.focus();
+      scheduleSave();
+      updateWordCount();
+    }
+
+    function addLinePrefix(prefix) {
+      const start = writingArea.selectionStart;
+      const value = writingArea.value;
+      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+      const lineEndIndex = value.indexOf("\n", start);
+      const lineEnd = lineEndIndex === -1 ? value.length : lineEndIndex;
+      const line = value.slice(lineStart, lineEnd);
+      const updated = line.startsWith(prefix) ? line.slice(prefix.length) : prefix + line;
+
+      writingArea.setRangeText(updated, lineStart, lineEnd, "select");
+      writingArea.setSelectionRange(lineStart, lineStart + updated.length);
+      writingArea.focus();
+      scheduleSave();
+      updateWordCount();
+    }
+
+    function showToast(message, isError = false) {
+      const region = document.getElementById("toastRegion");
+      const toast = document.createElement("div");
+      toast.className = "toast" + (isError ? " error" : "");
+
+      const mark = document.createElement("span");
+      mark.className = "toast-mark";
+      mark.textContent = isError ? "!" : "✓";
+
+      const text = document.createElement("span");
+      text.textContent = message;
+      toast.append(mark, text);
+      region.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(6px)";
+        toast.style.transition = "opacity .2s, transform .2s";
+        setTimeout(() => toast.remove(), 220);
+      }, 2800);
+    }
+
+    function downloadDocument(format) {
+      const doc = documents.find(item => item.id === currentId);
+      if (!doc) return;
+
+      const safeName = (titleInput.value || "dokument").replace(/[<>:"/\\|?*]/g, "-");
+      let content;
+      let mime;
+      let extension;
+
+      if (format === "html") {
+        const rendered = window.marked && typeof window.marked.parse === "function"
+          ? window.marked.parse(writingArea.value)
+          : `<pre>${escapeHtml(writingArea.value)}</pre>`;
+
+        content = `<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(titleInput.value || "Dokument")}</title>
+<style>
+body{max-width:760px;margin:60px auto;padding:0 24px;color:#292b27;font-family:Georgia,"Times New Roman",serif;font-size:18px;line-height:1.8}
+h1,h2,h3{line-height:1.3;font-weight:500}
+blockquote{margin:20px 0;padding-left:16px;border-left:3px solid #ccd7c8;color:#77796f}
+pre,code{background:#f3f2ee;border-radius:4px}
+pre{padding:14px;overflow:auto}
+img{max-width:100%}
+</style>
+</head>
+<body>
+<h1>${escapeHtml(titleInput.value || "Dokument")}</h1>
+${rendered}
+</body>
+</html>`;
+        mime = "text/html;charset=utf-8";
+        extension = "html";
+      } else {
+        content = writingArea.value;
+        mime = "text/markdown;charset=utf-8";
+        extension = "md";
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${safeName}.${extension}`;
+      link.click();
+      URL.revokeObjectURL(url);
+      document.getElementById("downloadMenu").hidden = true;
+      showToast(`Dokumentet laddades ner som ${extension.toUpperCase()}`);
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[character]);
+    }
+
+    document.getElementById("newDocument").addEventListener("click", () => {
+      document.getElementById("newModal").classList.add("open");
+      document.getElementById("newTitle").focus();
+    });
+
+    document.getElementById("cancelNew").addEventListener("click", () => {
+      document.getElementById("newModal").classList.remove("open");
+    });
+
+    document.getElementById("newModal").addEventListener("click", event => {
+      if (event.target.id === "newModal") event.currentTarget.classList.remove("open");
+    });
+
+    document.getElementById("newDocumentForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      await createDocument(
+        document.getElementById("newTitle").value,
+        document.getElementById("newType").value
+      );
+      document.getElementById("newTitle").value = "";
+      document.getElementById("newModal").classList.remove("open");
+    });
+
+    titleInput.addEventListener("input", scheduleSave);
+    writingArea.addEventListener("input", () => {
+      scheduleSave();
+      updateWordCount();
+      if (previewMode) renderPreview();
+    });
+
+    document.querySelectorAll(".tool-button").forEach(button => {
+      button.addEventListener("click", () => {
+        if (button.dataset.line) addLinePrefix(button.dataset.line);
+        else wrapSelection(button.dataset.before, button.dataset.after);
+      });
+    });
+
+    document.getElementById("previewToggle").addEventListener("click", () => {
+      if (currentId) setPreviewMode(!previewMode);
+    });
+
+    document.getElementById("downloadToggle").addEventListener("click", event => {
+      event.stopPropagation();
+      if (!currentId) return;
+      const menu = document.getElementById("downloadMenu");
+      menu.hidden = !menu.hidden;
+    });
+
+    document.querySelectorAll(".download-option").forEach(button => {
+      button.addEventListener("click", () => downloadDocument(button.dataset.format));
+    });
+
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".download-wrap")) {
+        document.getElementById("downloadMenu").hidden = true;
+      }
+    });
+
+    document.getElementById("deleteButton").addEventListener("click", () => {
+      const doc = documents.find(item => item.id === currentId);
+      if (!doc) return;
+      document.getElementById("deleteMessage").textContent =
+        `”${doc.title}” tas bort permanent från den här webbläsaren.`;
+      document.getElementById("deleteModal").classList.add("open");
+    });
+
+    document.getElementById("cancelDelete").addEventListener("click", () => {
+      document.getElementById("deleteModal").classList.remove("open");
+    });
+
+    document.getElementById("deleteModal").addEventListener("click", event => {
+      if (event.target.id === "deleteModal") event.currentTarget.classList.remove("open");
+    });
+
+    document.getElementById("confirmDelete").addEventListener("click", async () => {
+      const doc = documents.find(item => item.id === currentId);
+      if (!doc) return;
+
+      try {
+        await new Promise((resolve, reject) => {
+          const request = db.transaction("documents", "readwrite")
+            .objectStore("documents")
+            .delete(doc.id);
+          request.onsuccess = resolve;
+          request.onerror = () => reject(request.error);
+        });
+
+        documents = documents.filter(item => item.id !== doc.id);
+        documents.forEach((item, index) => item.order = index);
+        await Promise.all(documents.map(item => storeRequest("readwrite", "put", item)));
+
+        currentId = null;
+        document.getElementById("editorContent").hidden = true;
+        document.getElementById("emptyState").hidden = false;
+        document.getElementById("breadcrumbTitle").textContent = "Välkommen";
+        document.getElementById("deleteModal").classList.remove("open");
+        localStorage.removeItem("manus-last-document");
+        renderList();
+
+        if (documents.length) openDocument(documents[0].id);
+        showToast("Dokumentet har tagits bort");
+      } catch {
+        document.getElementById("deleteModal").classList.remove("open");
+        showToast("Dokumentet kunde inte tas bort", true);
+      }
+    });
+
+    document.addEventListener("keydown", event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        wrapSelection("**", "**");
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "i") {
+        event.preventDefault();
+        wrapSelection("*", "*");
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveCurrentDocument();
+      }
+      if (event.key === "Escape") {
+        document.getElementById("newModal").classList.remove("open");
+        document.getElementById("deleteModal").classList.remove("open");
+        document.getElementById("downloadMenu").hidden = true;
+      }
+    });
+
+    (async function initialize() {
+      try {
+        db = await openDatabase();
+        await loadDocuments();
+      } catch {
+        document.getElementById("emptyState").innerHTML =
+          "<div><div class='empty-state-icon'>!</div><p>Det gick inte att öppna lokal lagring i den här webbläsaren.</p></div>";
+      }
+    })();
+  </script>
+</body>
+</html>
